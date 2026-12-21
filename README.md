@@ -1,2 +1,152 @@
-# Game-Boy-Player-by-MKLIUKANG1
-Game Boy DMG chiptune player, MIDI converter &amp; exporter — single HTML file. GM bank 128+47, game-style preset banks, .GB ROM with cartridge screen, .GBS, .WAV.
+# 🎮 GB PLAYER by MKLIUKANG1 v.1
+
+**Чиптюн-плеер, MIDI-конвертер и экспортёр Game Boy DMG — прямо в браузере.**
+*Game Boy DMG chiptune player, MIDI converter & exporter — one HTML file, zero dependencies, works offline.*
+
+[![Pages](https://img.shields.io/badge/▶_Играть_в_браузере-9bbc0f?style=for-the-badge)](https://mkliukang1.github.io/gb-player/)
+[![License](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/MKLIUKANG1/gb-player?style=for-the-badge)](https://github.com/MKLIUKANG1/gb-player/releases)
+
+Один HTML-файл. Без установки, без сборки, без интернета. Открыл — работает.
+
+![Скриншот](screenshots/main.png)
+
+---
+
+## ⚡ Возможности
+
+### 🔊 Звук
+- Эмуляция **DMG APU**: 2× Pulse (у P1 — sweep), Wave (RAM 32×4-bit), Noise (15/7-bit LFSR)
+- Аппаратные огибающая, length-счётчик, sweep, frame sequencer 512 Hz
+- Режим **1× / 2× / 3× / 4× DMG** — до **16 независимых голосов** в браузере
+- Стерео-панорама по каналам, детюн, вибрато
+
+### 🎹 GM-банк 128 + 47
+- **128 мелодических программ** по 16 семействам, каждая привязана к голосу DMG
+- **47 ударных клавиш (35–81)** — целиком на Noise, с pitch-drop для бочки/томов
+- Покадровые огибающие **VOL / ARP / PITCH / DUTY** (60 Гц): длина, точка лупа, точка релиза, делитель скорости
+- Пресеты огибающих: Decay, Sustain, ADSR, Tremolo, Pluck · Maj, Min, Oct, 7th, UpDown · Drop, Rise, Vib, Sweep
+- Редактор **Wave RAM** с рисованием мышью/пальцем и заготовками (sine, tri, saw, sq50/25/12, organ, bell, grit, hollow)
+- Copy / Paste / Default, применение на семейство (8 программ) или на все дорожки
+- Сохранение в браузере, экспорт/импорт одним JSON
+
+### 🎮 Банки пресетов — 22 банка в стиле игр
+Отдельное окно. Каждый банк разворачивается в **полный GM-банк 128 + 47**.
+
+| Игра | Банки |
+|---|---|
+| **Mortal Kombat 2** | Kombat · Trilogy Grit |
+| **Tetris** | Korobeiniki · Type A Bass |
+| **Zelda: Link's Awakening** | Ballad · Overworld |
+| **Mega Man IV** | Metal Lead · Wily Rush |
+| **Pokémon R/B** | Kanto Battle · Route Theme |
+| **Donkey Kong Land** | Jungle Punch |
+| **Operation C** | Run & Gun |
+| **Kirby's Dream Land** | Float Dream |
+| **Metroid II** | Cave Echo |
+| **Castlevania: Belmont's Revenge** | Belmont Dark |
+| **Final Fantasy Adventure** | Quest Arp |
+| **Duck Tales** | Moon Bounce |
+| **Batman: Return of the Joker** | Gotham Drive |
+| **TMNT GB** | Sewer Grit |
+| **Ninja Gaiden GB** | Shinobi Fast |
+| **Bionic Commando GB** | Hook Punch |
+| **System** | DMG Standard |
+
+Каждый банк задаёт шаблоны **LEAD / HARM / BASS / PAD** + кит + арпеджио, вибрато и панораму. Всё редактируется, пробуется кнопкой ▶ и сохраняется в JSON.
+
+### 🧭 Маршрутизация нот
+- Личный голос каждой активной дорожке; остальные делят пул совместимых голосов
+- **Умный voice-stealing** по приоритету роли, возрасту и громкости ноты
+- **Бас — всегда WAV** (как на настоящем DMG), ударные (канал 10) — только Noise
+- При **4× DMG ударные полифоничны**: бочка + хэт + крэш звучат одновременно
+- Точный **Note-Off по высоте**, педаль sustain (CC64)
+- Роли, целевой голос, полифония 0–8, громкость, транспонирование ±24, Mute / Solo / 🔒 на дорожку
+
+### 🎵 MIDI
+- Standard MIDI File **format 0 / 1**, SMPTE, tempo-map
+- CC64 sustain, CC7 громкость, CC120/123 all-notes-off, CC121 reset
+- Загрузка файлом или **drag & drop**, встроенное демо
+- Транспорт: play / stop / **seek** / loop / авто-старт, регулятор плотности нот
+
+### 🎛 Живой контроль
+Вибрато · скорость арпеджио · плотность · **число чипов DMG 1–4** · детюн · размер буфера · режим баса · выбор голоса и ноты · проба/удержание · маршрут / случайно / сброс.
+Осциллоскоп и бары голосов на «LCD», индикатор уровня, лог событий.
+
+---
+
+## 💾 Экспорт
+
+| Формат | Что внутри |
+|---|---|
+| **.GB ROM** | 32 КБ **NROM без маппера**. Настоящий экран Game Boy + покадровый поток регистров $FF10–$FF3F. Логотип Nintendo и обе контрольные суммы. |
+| **.GBS** | Модуль Game Boy Sound v1: load $0400, `init → RET`, `play → RETI`, TMA $BC / TAC $04 (~60 Hz), SP $FFFE, теги title/author/copyright. |
+| **.WAV** | Офлайн-рендер **44.1 кГц / стерео / 16-bit** тем же DSP, что и живое воспроизведение. |
+
+### 🖥 Экран картриджа
+ROM — не «чёрный ящик», а полноценная программа с картинкой:
+
+- шрифт **8×8 в VRAM** (67 тайлов), тайловая карта 32×32, палитра BGP
+- название трека, длительность `MM:SS`, число нот, записей APU, имя пресета
+- **живая полоса прогресса** на 16 клеток и **мигающий индикатор ▶**
+- кириллица транслитерируется в латиницу (шрифт картриджа — ASCII)
+
+Плеер синхронизируется по строке **LY=144 (VBlank)** с программным запасным таймером, поэтому звук не зависит от состояния экрана.
+
+### ✅ Проверка перед скачиванием
+Собранный драйвер **исполняется встроенным эмулятором SM83** и сверяется с эталоном кадр за кадром. Дополнительно: санитизация регистра (записи вне $FF10–$FF3F игнорируются) и сторож указателя потока. Скачивание не блокируется проверкой — результат виден в статусе.
+
+---
+
+## 🚀 Как запустить
+
+1. Откройте **[онлайн-версию](https://mkliukang1.github.io/gb-player/)** или скачайте `index.html`
+2. Нажмите **«ЗВУК»**, затем **«ДЕМО»** или загрузите свой MIDI
+3. Выберите банк пресетов 🎮 и экспортируйте `.GB` / `.GBS` / `.WAV`
+
+> **Android:** открывайте через меню **⋮ → «Открыть в браузере»**. Просмотрщики файлов часто блокируют JavaScript — если видите жёлтый баннер, файл нужно открыть именно в браузере.
+
+**Требования:** браузер с Web Audio API (Chrome, Firefox, Edge, Safari).
+
+**Горячие клавиши:** `Пробел` — play/stop, `Esc` — закрыть окна.
+
+---
+
+## 📌 Ограничения v.1
+
+- **ROM — 1× DMG, 4 голоса.** Это ограничение настоящего железа; многоголосный режим 2×/3×/4× доступен в браузере и в WAV.
+- Поток ROM ограничен ~16 КБ (32 КБ NROM) — очень длинные треки обрезаются, программа честно сообщает об этом.
+- Шрифт картриджа ASCII → кириллица в названии транслитерируется.
+- **`.gbs` не запускается в обычных GB-эмуляторах.** Нужен GBS-плеер: RetroArch (ядро `gbs`), Winamp / foobar2000 с GBS-плагином, `gbsplay`.
+- Wave-канал имеет 4 ступени громкости (Mute / 100 % / 50 % / 25 %) — как на железе.
+
+---
+
+## 🛠 Технологии
+
+- Чистый JavaScript, ноль зависимостей, работает даже с `file://`
+- Web Audio: ScriptProcessor + fallback на BufferSource-качку
+- Собственный ассемблер **SM83** и эмулятор для верификации экспорта
+- Покадровый поток APU: байт-счётчик на кадр, RLE пустых кадров (`$FE`), `$FF` — петля
+- Самотест DSP при загрузке, диагностика движка и контекста
+
+---
+
+## 🗺 Планы
+
+- Многобанковый MBC1 — снятие лимита потока
+- Экспорт `.UGI` и своих пресетов с нуля
+- Разбор дорожек по инструментам вместо ролей
+- Пользовательские DPCM/шумы и расширение экрана картриджа
+
+---
+
+## 📜 Лицензия
+
+MIT © MKLIUKANG1
+
+Формат банка и подход к огибающим вдохновлены **FamiStudio**.
+
+---
+
+**Теги:** `gameboy` `dmg` `chiptune` `midi` `gbs` `rom` `sm83` `web-audio` `famistudio` `chipmusic` `retro` `offline`
