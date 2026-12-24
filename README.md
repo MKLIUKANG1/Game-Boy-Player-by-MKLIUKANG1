@@ -1,4 +1,4 @@
-# 🎮 GB PLAYER by MKLIUKANG1 v.1
+# 🎮 GB PLAYER by MKLIUKANG1 v.2
 
 ![Главный экран](screenshots/Main.png)
 ![GM BANK](screenshots/Presets.png)
