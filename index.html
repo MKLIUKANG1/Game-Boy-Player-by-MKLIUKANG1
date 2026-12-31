@@ -777,11 +777,12 @@ function gLoad(){
     var s=localStorage.getItem("gbgm2");if(!s)return false;
     var o=JSON.parse(s);
     if(o.mel&&o.mel.length===128)BANK=o.mel;
-    if(o.instrumentMapVersion!==1){normalizeDmgVoicing(BANK);gSave();}
+    var mapMigration=o.instrumentMapVersion!==1;
+    if(mapMigration)normalizeDmgVoicing(BANK);
     if(o.drumVersion===2&&o.drum){for(var n=35;n<=81;n++)if(o.drum[n])DRUM[n]=o.drum[n];}
     else DRUM=defDr();
     if(o.preset)PRESET=o.preset;
-    gFix();if(o.drumVersion!==2)gSave();return true;
+    gFix();if(mapMigration||o.drumVersion!==2)gSave();return true;
   }catch(e){return false;}
 }
 function bankFromObject(o){
