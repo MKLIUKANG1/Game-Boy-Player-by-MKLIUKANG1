@@ -748,13 +748,14 @@ function gFix(){
     if(!q.name)q.name=DRU[n];
   }
 }
-function gSave(){try{localStorage.setItem("gbgm2",JSON.stringify({mel:BANK,drum:DRUM,preset:PRESET}));}catch(e){}}
+function gSave(){try{localStorage.setItem("gbgm2",JSON.stringify({version:2,drumVersion:2,mel:BANK,drum:DRUM,preset:PRESET}));}catch(e){}}
 function gLoad(){
   try{
     var s=localStorage.getItem("gbgm2");if(!s)return false;
     var o=JSON.parse(s);
     if(o.mel&&o.mel.length===128)BANK=o.mel;
-    if(o.drum)for(var n=35;n<=81;n++)if(o.drum[n])DRUM[n]=o.drum[n];
+    if(o.drumVersion===2&&o.drum)for(var n=35;n<=81;n++)if(o.drum[n])DRUM[n]=o.drum[n];
+    else DRUM=defDr();
     if(o.preset)PRESET=o.preset;
     gFix();return true;
   }catch(e){return false;}
@@ -2289,10 +2290,35 @@ function applyPreset(P){
     p.gm=i;p.name=GMEN[i];
   }
   for(i=35;i<=81;i++){
-    var q=DRUM[i];
-    if(P.t==="hard"){q.vol=clamp(q.vol+1,0,15);q.nw=1;}
-    else if(P.t==="soft"||P.t==="cute"){q.vol=clamp(q.vol-2,0,15);q.nw=0;}
-    else if(P.t==="dark"){q.nw=1;q.ni=clamp(q.ni+3,0,13);}
+    var q=DRUM[i],kick=(i===35||i===36),snare=(i>=37&&i<=40),hat=(i===42||i===44||i===46),
+      cym=(i===49||i===51||i===52||i===55||i===57||i===59),tom=(i===41||i===43||i===45||i===47||i===48||i===50);
+    if(P.t==="hard"){
+      q.gain=Math.round(q.gain*1.12);q.vol=clamp(q.vol+1,0,15);
+      if(snare)q.ni=clamp(q.ni-1,0,13);
+      if(kick)q.ni=clamp(q.ni+1,0,13);
+    }else if(P.t==="soft"||P.t==="cute"){
+      q.gain=Math.round(q.gain*0.84);q.vol=clamp(q.vol-2,0,15);
+      if(hat)q.gain=Math.round(q.gain*0.9);
+    }else if(P.t==="dark"){
+      if(kick||tom){q.nw=1;q.ni=clamp(q.ni+1,0,13);}
+      else if(cym){q.nw=0;q.gain=Math.round(q.gain*0.9);}
+      else q.gain=Math.round(q.gain*0.92);
+    }else if(P.t==="arcade"){
+      q.gain=Math.round(q.gain*1.08);
+      if(kick)q.ni=clamp(q.ni+1,0,13);
+      if(snare)q.ni=clamp(q.ni-1,0,13);
+    }else if(P.t==="boss"){
+      if(kick){q.vol=15;q.gain=Math.round(q.gain*1.2);q.ni=clamp(q.ni+1,0,13);}
+      if(snare)q.gain=Math.round(q.gain*1.12);
+      if(hat)q.gain=Math.round(q.gain*0.8);
+    }else if(P.t==="cinema"){
+      if(cym)q.gain=Math.round(q.gain*1.12);
+      if(hat&&i===46)q.gain=Math.round(q.gain*1.08);
+    }else if(P.t==="lofi"){
+      q.gain=Math.round(q.gain*0.78);
+      if(kick||tom){q.nw=1;q.ni=clamp(q.ni+1,0,13);}
+      if(hat)q.vol=clamp(q.vol-2,0,15);
+    }
   }
   cfg.units=P.units;$("chipN").value=cfg.units;tx("chipsV",cfg.units);
   $("lvVib").value=P.vib;tx("vibV",P.vib);
@@ -2470,6 +2496,7 @@ function apuStream(ev){
       if(ee.arp.length)cents+=pick(ee.arp,q)*100;
       if(ee.pitch.length)cents+=pick(ee.pitch,q);
     }
+    if(k===3&&s.own===9)vol=Math.round(vol*(0.5+0.5*clamp(s.vel,1,127)/127));
     var f=hz(s.note)*Math.pow(2,cents/1200);
     if(!(f>1))f=440;
     if(t==="p1"||t==="p2"){
