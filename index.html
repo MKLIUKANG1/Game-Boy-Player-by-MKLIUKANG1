@@ -448,7 +448,7 @@ function Dsp(sr){
     v.wv=clamp(F(p.waveVol,1)|0,0,3);
     if(p.wave&&p.wave.length===32){v.wave=p.wave.slice();WAVE[v.unit]=v.wave;}
     else if(!v.wave)v.wave=WAVE[v.unit];
-    v.nsh=clamp(F(p.ni,4)|0,0,13);v.ndv=clamp(F(p.nd,2)|0,0,7);v.nw=p.nw?1:0;v.nFixed=(p.ni!=null||p.nd!=null)?1:0;
+    v.nsh=clamp(F(p.ni,4)|0,0,13);v.ndv=clamp(F(p.nd,2)|0,0,7);v.nw=p.nw?1:0;v.nFixed=p.nFixed?1:0;
     tune(v);
   }
   function keyOn(v,n,ve){
@@ -795,7 +795,7 @@ function Core(sr){
       var base=rt.note;
       var f=hz(base)*Math.pow(2,ct/1200);
       if(p.type==="nse"){
-        var baseNoise=524288/NDIV[clamp(p.nd|0,0,7)]/Math.pow(2,clamp(p.ni|0,0,13)+1);
+        var baseNoise=p.nFixed?(524288/NDIV[clamp(p.nd|0,0,7)]/Math.pow(2,clamp(p.ni|0,0,13)+1)):hz(base);
         f=baseNoise*Math.pow(2,ct/1200);
         var q=J(rt.cp);
         var target=524288/Math.max(20,f);
@@ -805,7 +805,7 @@ function Core(sr){
           var er=Math.abs(Math.log(r/Math.max(20,f)));
           if(er<bd){bd=er;best=s*8+dd;}
         }
-        q.ni=Math.floor(best/8);q.nd=best%8;
+        q.ni=Math.floor(best/8);q.nd=best%8;q.nFixed=1;
         c0({t:"ins",v:v,p:q});
       }else{
         c0({t:"ins",v:v,p:rt.cp});
@@ -864,7 +864,7 @@ function Core(sr){
       }
       else if(m.t==="drum"){
         var d=drOf(m.note),v=m.v;
-        var q={type:"nse",ni:d.ni,nd:d.nd,nw:d.nw,vol:d.vol&15,
+        var q={type:"nse",ni:d.ni,nd:d.nd,nw:d.nw,nFixed:1,vol:d.vol&15,
           constV:d.constV?1:0,envP:d.envP,envDir:d.envDir?1:0,len:d.len,lenEn:d.len?1:0,
           gain:d.gain,pan:d.pan,tr:0,envs:d.envs?J(d.envs):null};
         c0({t:"ins",v:v,p:q});c0({t:"on",v:v,note:60,vel:m.vel});
@@ -2533,7 +2533,7 @@ function apuStream(ev){
       if(p.lenEn){var lc=256-(p.len&255);if(lc!==s.ll){E(0x1B,lc&255);s.ll=lc;}}
       if(per2!==s.lh){E(0x1D,per2&255);E(0x1E,0x80|(p.lenEn?0x40:0)|((per2>>8)&7));s.lh=per2;}
     }else{
-      var baseRate=524288/NDIV[clamp(p.nd|0,0,7)]/Math.pow(2,clamp(p.ni|0,0,13)+1);
+      var baseRate=s.own===9?(524288/NDIV[clamp(p.nd|0,0,7)]/Math.pow(2,clamp(p.ni|0,0,13)+1)):hz(s.note);
       var rate=baseRate*Math.pow(2,cents/1200),best=0,bd=1e18;
       for(var sh=0;sh<14;sh++)for(var dv=0;dv<8;dv++){
         var r=524288/NDIV[dv]/Math.pow(2,sh+1);
@@ -2590,7 +2590,7 @@ function apuStream(ev){
   }
   function drum(note,vel){
     var d=drOf(note);
-    var p={type:"nse",ni:d.ni,nd:d.nd,nw:d.nw,vol:d.vol&15,
+    var p={type:"nse",ni:d.ni,nd:d.nd,nw:d.nw,nFixed:1,vol:d.vol&15,
       constV:d.constV?1:0,envP:d.envP,envDir:d.envDir?1:0,len:d.len,lenEn:d.len?1:0,envs:d.envs?J(d.envs):null};
     var s=VS[3];
     s.on=true;s.note=60;s.vel=vel;s.ins=p;s.own=9;
