@@ -819,13 +819,13 @@ function gFix(){
     if(!q.name)q.name=DRU[n];
   }
 }
-function gSave(){try{localStorage.setItem("gbgm2",JSON.stringify({version:2,instrumentMapVersion:1,drumVersion:2,mel:BANK,drum:DRUM,preset:PRESET}));}catch(e){}}
+function gSave(){try{localStorage.setItem("gbgm2",JSON.stringify({version:2,instrumentMapVersion:2,drumVersion:2,mel:BANK,drum:DRUM,preset:PRESET}));}catch(e){}}
 function gLoad(){
   try{
     var s=localStorage.getItem("gbgm2");if(!s)return false;
     var o=JSON.parse(s);
     if(o.mel&&o.mel.length===128)BANK=o.mel;
-    var mapMigration=o.instrumentMapVersion!==1;
+    var mapMigration=o.instrumentMapVersion!==2;
     if(mapMigration)normalizeDmgVoicing(BANK);
     if(o.drumVersion===2&&o.drum){for(var n=35;n<=81;n++)if(o.drum[n])DRUM[n]=o.drum[n];}
     else DRUM=defDr();
