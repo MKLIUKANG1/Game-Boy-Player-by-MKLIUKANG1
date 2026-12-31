@@ -409,7 +409,7 @@ function Dsp(sr){
       duty:2,vol:15,envDir:0,envP:0,envT:0,envV:15,cv:1,
       swEn:0,swP:0,swS:0,swDir:0,swT:0,swShadow:0,swEnabled:0,swNegUsed:0,
       lenEn:0,len:0,wv:1,wave:null,wp:0,
-      nsh:4,ndv:2,nw:0,lfsr:0x7fff,
+      nsh:4,ndv:2,nw:0,nFixed:0,lfsr:0x7fff,
       pan:1,gain:1,tr:0,vd:0,vr:5.5,vph:Math.random(),ins:null};
   }
   function build(){
@@ -426,7 +426,7 @@ function Dsp(sr){
     if(!(f>1))f=440;if(f>20000)f=20000;
     v.f=f;
     if(v.type==="wav")v.per=clamp(Math.round(2048-65536/f),0,2047);
-    else if(v.type==="nse"){
+    else if(v.type==="nse"&&!v.nFixed){
       var best=0,bd=1e18;
       for(var s=0;s<14;s++)for(var d=0;d<8;d++){
         var r=524288/NDIV[d]/Math.pow(2,s+1);
@@ -448,7 +448,7 @@ function Dsp(sr){
     v.wv=clamp(F(p.waveVol,1)|0,0,3);
     if(p.wave&&p.wave.length===32){v.wave=p.wave.slice();WAVE[v.unit]=v.wave;}
     else if(!v.wave)v.wave=WAVE[v.unit];
-    v.nsh=clamp(F(p.ni,4)|0,0,13);v.ndv=clamp(F(p.nd,2)|0,0,7);v.nw=p.nw?1:0;
+    v.nsh=clamp(F(p.ni,4)|0,0,13);v.ndv=clamp(F(p.nd,2)|0,0,7);v.nw=p.nw?1:0;v.nFixed=(p.ni!=null||p.nd!=null)?1:0;
     tune(v);
   }
   function keyOn(v,n,ve){
@@ -780,6 +780,8 @@ function Core(sr){
       var base=rt.note;
       var f=hz(base)*Math.pow(2,ct/1200);
       if(p.type==="nse"){
+        var baseNoise=524288/NDIV[clamp(p.nd|0,0,7)]/Math.pow(2,clamp(p.ni|0,0,13)+1);
+        f=baseNoise*Math.pow(2,ct/1200);
         var q=J(rt.cp);
         var target=524288/Math.max(20,f);
         var best=0,bd=1e18;
@@ -847,7 +849,7 @@ function Core(sr){
       }
       else if(m.t==="drum"){
         var d=drOf(m.note),v=m.v;
-        var q={type:"nse",ni:d.ni,nd:d.nd,nw:d.nw,vol:Math.round((d.vol&15)*clamp(m.vel,1,127)/127),
+        var q={type:"nse",ni:d.ni,nd:d.nd,nw:d.nw,vol:d.vol&15,
           constV:d.constV?1:0,envP:d.envP,envDir:d.envDir?1:0,len:d.len,lenEn:d.len?1:0,
           gain:d.gain,pan:d.pan,tr:0,envs:d.envs?J(d.envs):null};
         c0({t:"ins",v:v,p:q});c0({t:"on",v:v,note:60,vel:m.vel});
@@ -2481,7 +2483,8 @@ function apuStream(ev){
       if(p.lenEn){var lc=256-(p.len&255);if(lc!==s.ll){E(0x1B,lc&255);s.ll=lc;}}
       if(per2!==s.lh){E(0x1D,per2&255);E(0x1E,0x80|(p.lenEn?0x40:0)|((per2>>8)&7));s.lh=per2;}
     }else{
-      var rate=524288/Math.max(20,f),best=0,bd=1e18;
+      var baseRate=524288/NDIV[clamp(p.nd|0,0,7)]/Math.pow(2,clamp(p.ni|0,0,13)+1);
+      var rate=baseRate*Math.pow(2,cents/1200),best=0,bd=1e18;
       for(var sh=0;sh<14;sh++)for(var dv=0;dv<8;dv++){
         var r=524288/NDIV[dv]/Math.pow(2,sh+1);
         var er=Math.abs(Math.log(r/Math.max(20,f)));
@@ -2537,7 +2540,7 @@ function apuStream(ev){
   }
   function drum(note,vel){
     var d=drOf(note);
-    var p={type:"nse",ni:d.ni,nd:d.nd,nw:d.nw,vol:Math.round((d.vol&15)*clamp(vel,1,127)/127),
+    var p={type:"nse",ni:d.ni,nd:d.nd,nw:d.nw,vol:d.vol&15,
       constV:d.constV?1:0,envP:d.envP,envDir:d.envDir?1:0,len:d.len,lenEn:d.len?1:0,envs:d.envs?J(d.envs):null};
     var s=VS[3];
     s.on=true;s.note=60;s.vel=vel;s.ins=p;s.own=9;
