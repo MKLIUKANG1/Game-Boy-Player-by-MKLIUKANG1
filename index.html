@@ -687,6 +687,13 @@ function normalizeDmgVoicing(B){
       p.envs.vol=dmgContour(i);
       p.envs.n=p.envs.vol.length;p.envs.loop=-1;p.envs.rel=-1;
       p.envs.speed=(fam===5||fam===6||fam===11)?0.7+(k%3)*0.25:1+(k%3)*0.2;
+      if([2,5,6,7,8,9,10,11].indexOf(fam)>=0)p.envs.loop=Math.min(2,p.envs.n-1);
+      if(fam===0||fam===1||fam===3||fam===14)p.envs.loop=-1;
+      if(fam===4){p.envs.pitch=[0,-3,-7,-12,-7,-3];p.envs.speed=0.8+(k%3)*0.2;}
+      if(fam===5||fam===6||fam===11)p.envs.pitch=[0,2,0,-2,0];
+      if(fam===10&&k%3===0)p.envs.arp=[0,12,7,0];
+      if(fam===12&&k%2===0)p.envs.arp=[0,7,12,19,12,7];
+      if(k===3||k===7)p.envs.duty=[0,1,2,1,0];
       p.envs.duty=[(k+fam)&3,(k+fam+1)&3,(k+fam+2)&3];
       if(fam===10&&k===1){p.swEn=1;p.swP=2;p.swS=1;p.swDir=0;}
       if(fam===10&&k===4){p.swEn=1;p.swP=1;p.swS=2;p.swDir=0;}
@@ -3073,7 +3080,7 @@ function statics(){
   tx("sub","GM BANK 128 + 47 · КАРТА ДОРОЖЕК · GB ROM / GBS / WAV");
   tx("hExp","ROM — картридж MBC1 с логотипом Nintendo и checksum: 1× DMG, бас на Wave, ударные на Noise, плеер на VBlank, живая полоса прогресса и мигающий ▶ на экране картриджа. GBS — аудио-модуль по таймеру TMA/TAC ≈ 60 Hz. WAV пишется тем же DSP, что и живое воспроизведение.");
   tx("abP","Воспроизведение, конвертация и экспорт чиптюн-музыки для Game Boy DMG. При загрузке MIDI открывается карта дорожек: каждой дорожке назначается роль, тип канала и конкретный голос.");
-  tx("abP2","Банк GM 128 + 47 ударных: басы на Wave RAM, остальные инструменты на Pulse, Melodic Tom и Synth Drum с нисходящим Wave-арпеджио; 12 пресетов Game Boy и редактор Wave RAM.");
+  tx("abP2","128 индивидуально озвученных GM-инструментов: разные формы Wave, Pulse duty, огибающие, вибрато, Sweep и арпеджио; басы на Wave RAM, остальные на Pulse. 47 ударных и 12 пресетов DMG.");
   tx("abP3","Экспорт: .GB (MBC1, настоящее железо), .GBS (load/init/play + таймер), .WAV. Многоголосный режим 2×/3×/4× доступен в браузере для раздельного прослушивания дорожек.");
 }
 function wire(){
