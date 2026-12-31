@@ -407,7 +407,7 @@ function Dsp(sr){
   function mk(t,u,i){
     return {type:t,unit:u,idx:i,on:false,note:60,vel:110,f:440,per:1024,timer:1,dp:0,
       duty:2,vol:15,envDir:0,envP:0,envT:0,envV:15,cv:1,
-      swEn:0,swP:0,swS:0,swDir:0,swT:0,
+      swEn:0,swP:0,swS:0,swDir:0,swT:0,swShadow:0,swEnabled:0,swNegUsed:0,
       lenEn:0,len:0,wv:1,wave:null,wp:0,
       nsh:4,ndv:2,nw:0,lfsr:0x7fff,
       pan:1,gain:1,tr:0,vd:0,vr:5.5,vph:Math.random(),ins:null};
@@ -455,7 +455,8 @@ function Dsp(sr){
     if(!v)return;
     v.note=clamp(F(n,60)|0,0,127);v.vel=clamp(F(ve,110)|0,1,127);v.on=true;
     v.dp=0;v.wp=0;v.timer=1;v.lfsr=0x7fff;
-    v.envV=v.vol;v.envT=v.envP*8;v.swT=v.swP*8;
+    v.envV=v.vol;v.envT=v.envP;v.swShadow=v.per;v.swT=v.swP||8;v.swEnabled=!!(v.swP||v.swS);v.swNegUsed=0;
+    if(v.type==="p1"&&v.swEn&&v.swS){var initial=v.swShadow+(v.swDir?-(v.swShadow>>v.swS):(v.swShadow>>v.swS));if(initial>2047||initial<0)v.on=false;}
     if(v.type==="wav"){v.len=256-clamp(F(v.ins&&v.ins.len,0)|0,0,255);WAVE[v.unit]=v.wave||WAVE[v.unit];}
     else if(v.type==="nse")v.len=64-clamp(F(v.ins&&v.ins.len,0)|0,0,63);
     else v.len=64-clamp(F(v.ins&&v.ins.len,0)|0,0,63);
@@ -472,14 +473,22 @@ function Dsp(sr){
       if((step&1)===0&&v.lenEn&&v.len>0){v.len--;if(v.len<=0)v.on=false;}
       if(step===7&&v.envP>0&&!v.cv){
         if(v.envT>0)v.envT--;
-        else{v.envT=v.envP*8;
+        else{v.envT=v.envP;
           if(v.envDir){if(v.envV<15)v.envV++;}else if(v.envV>0)v.envV--;}
       }
-      if((step===2||step===6)&&v.type==="p1"&&v.swEn&&v.swP>0){
+      if((step===2||step===6)&&v.type==="p1"&&v.swEn&&v.swEnabled){
         if(v.swT>0)v.swT--;
-        else{v.swT=v.swP*8;
-          if(v.swS>0){var d=v.per>>v.swS,nv=v.swDir?v.per-d:v.per+d;
-            if(nv>=0&&nv<=2047){v.per=nv;v.f=131072/(2048-v.per);}}
+        if(v.swT===0){
+          v.swT=v.swP||8;
+          if(v.swS>0){
+            var delta=v.swShadow>>v.swS;
+            var next=v.swDir?v.swShadow-delta:v.swShadow+delta;
+            if(v.swDir)v.swNegUsed=1;
+            if(next<0||next>2047){v.on=false;continue;}
+            v.swShadow=next;v.per=next;v.f=131072/(2048-next);
+            var check=v.swDir?v.swShadow-(v.swShadow>>v.swS):v.swShadow+(v.swShadow>>v.swS);
+            if(check<0||check>2047)v.on=false;
+          }
         }
       }
     }
@@ -491,7 +500,7 @@ function Dsp(sr){
       v.timer-=nc;
       while(v.timer<=0&&g++<600){v.timer+=(v.per+1)*4;v.dp=(v.dp+1)&7;}
       var lvl=v.cv?v.vol:v.envV;
-      return DUTY[IX(v.duty,4)][v.dp&7]?(lvl/15)*2-1:-(lvl/15);
+      return DUTY[IX(v.duty,4)][v.dp&7]?(lvl/15):0;
     }
     if(t==="wav"){
       if(!v.on)return 0;
@@ -500,7 +509,7 @@ function Dsp(sr){
       while(v.timer<=0&&g++<600){v.timer+=(v.per+1)*2;v.wp=(v.wp+1)&31;}
       var sh=(v.wv===0)?4:(v.wv===1?0:(v.wv===2?1:2));
       if(v.wv===0)return 0;
-      return ((wv[v.wp]>>sh)/7.5)-1;
+      return (wv[v.wp]>>sh)/15;
     }
     if(t==="nse"){
       if(!v.on)return 0;
@@ -513,7 +522,7 @@ function Dsp(sr){
         if(v.nw)v.lfsr=(v.lfsr&~0x40)|(b<<6);
       }
       var lv=v.cv?v.vol:v.envV;
-      return (v.lfsr&1)?-(lv/15):(lv/15);
+      return (v.lfsr&1)?(lv/15):0;
     }
     return 0;
   }
@@ -536,8 +545,8 @@ function Dsp(sr){
       if(!isFinite(ml)){ml=0;cL=0;}
       if(!isFinite(mr)){mr=0;cR=0;}
       ml=ml/nm*mst;mr=mr/nm*mst;
-      var ol=ml-cL;cL=ml-ol*0.994;
-      var orr=mr-cR;cR=mr-orr*0.994;
+      var ol=ml-cL;cL=ml-ol*0.999958;
+      var orr=mr-cR;cR=mr-orr*0.999958;
       if(!isFinite(cL))cL=0;if(!isFinite(cR))cR=0;
       var q=mu?0:1;
       var a=Math.tanh(ol*1.6)*0.94*q,b=Math.tanh(orr*1.6)*0.94*q;
