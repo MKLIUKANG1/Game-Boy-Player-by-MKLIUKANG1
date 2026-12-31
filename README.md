@@ -12,6 +12,14 @@
 
 ---
 
+## 🆕 Обновление v2.1 — MIDI и звук
+
+- Исправлена обработка повторных нот одной высоты: Note-Off теперь корректно учитывает несколько перекрывающихся Note-On.
+- Исправлен расчёт полифонии при повторяющихся нотах.
+- MIDI-парсер учитывает конечную позицию трека (End of Track), чтобы ползунок позиции и длительность соответствовали исходному MIDI; воспроизведение не обрывает заключительную паузу.
+- Добавлена проверка повреждённых MIDI-дорожек и понятное сообщение, если файл не содержит воспроизводимых событий.
+- Добавлены четыре звуковых пресета: **ARCADE**, **BOSS**, **CINEMA** и **LO-FI**. Всего доступно 12 вариантов.
+
 ## ⚡ Возможности
 
 ### 🎵 MIDI → Game Boy
@@ -29,27 +37,23 @@
 - Редактор **Wave RAM** (32×4-bit) с рисованием и заготовками (sine, tri, saw, sq50/25/12, organ, bell, grit, hollow)
 - Экспорт/импорт банка в JSON, localStorage, применение на семейство или все дорожки
 
-### 🎮 Банки пресетов в стиле игр
-**22 банка пресетов** из классических игр Game Boy:
-- **Mortal Kombat 2**: Kombat, Trilogy Grit
-- **Tetris**: Korobeiniki, Type A Bass
-- **Zelda: Link's Awakening**: Ballad, Overworld
-- **Mega Man IV**: Metal Lead, Wily Rush
-- **Pokémon R/B**: Kanto Battle, Route Theme
-- **Donkey Kong Land**: Jungle Punch
-- **Operation C**: Run & Gun
-- **Kirby's Dream Land**: Float Dream
-- **Metroid II**: Cave Echo
-- **Castlevania: Belmont's Revenge**: Belmont Dark
-- **Final Fantasy Adventure**: Quest Arp
-- **Duck Tales**: Moon Bounce
-- **Batman: Return of the Joker**: Gotham Drive
-- **TMNT GB**: Sewer Grit
-- **Ninja Gaiden GB**: Shinobi Fast
-- **Bionic Commando GB**: Hook Punch
-- **System**: DMG Standard
+### 🎮 Звуковые пресеты в стиле игр
 
-Каждый банк разворачивается в полный GM-банк с шаблонами LEAD/HARM/BASS/PAD и китом.
+**12 профилей звучания** для разных игровых жанров:
+- **CLASSIC** — сбалансированный звук DMG
+- **TETRIS** — короткие ноты и арпеджио
+- **ZELDA** — атмосферные wave-пэды
+- **MEGAMAN** — яркие pulse-лиды и sweep
+- **POKEMON** — мягкие тембры и тремоло
+- **KIRBY** — мягкий органный звук
+- **METROID** — тёмные низкие дроны
+- **CHIPSOFT** — быстрые арпеджио
+- **ARCADE** — резкие лиды и короткие атаки
+- **BOSS** — плотный звук для боевых тем
+- **CINEMA** — протяжные атмосферные пэды
+- **LO-FI** — тёплые приглушённые волны
+
+Каждый профиль создаёт полный GM-банк из 128 инструментов и набор ударных 35–81.
 
 ### 💾 Экспорт
 - **.GB ROM** — 32 КБ NROM без маппера, плеер опрашивает флаг таймера IF.2 (не зависит от прерываний и PPU), экран включён и залит сплошным фоном

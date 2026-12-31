@@ -975,7 +975,7 @@ function ensure(c){
   if(v<0)v=ffl(pref(c),u);
   if(v>=0){RT.pool[c]=[v];RT.pri[c]=v;}
 }
-function take(v,c,n,ve){RT.own[v]={c:c,note:n,vel:ve,t:Date.now()};RT.act[c*128+n]={v:v};return v;}
+function take(v,c,n,ve){RT.own[v]={c:c,note:n,vel:ve,t:Date.now()};RT.act[c*128+n]={v:v,count:1};return v;}
 function stealScore(v){
   var o=RT.own[v];if(!o)return -1e9;
   return (Date.now()-o.t)*0.6+o.vel*2+(aud(o.c)?0:5000)+(chan[o.c].solo?-8000:0);
@@ -984,7 +984,7 @@ function alloc(c,n,ve){
   ensure(c);
   var p=RT.pool[c];if(!p||!p.length)return -1;
   var ex=RT.act[c*128+n];
-  if(ex&&RT.own[ex.v]&&RT.own[ex.v].note===n)return ex.v;
+  if(ex&&RT.own[ex.v]&&RT.own[ex.v].c===c&&RT.own[ex.v].note===n){ex.count=(ex.count||1)+1;RT.own[ex.v].t=Date.now();RT.own[ex.v].vel=ve;return ex.v;}
   var i;
   for(i=0;i<p.length;i++)if(!RT.own[p[i]])return take(p[i],c,n,ve);
   var b=-1,bs2=1e18;
@@ -997,6 +997,7 @@ function alloc(c,n,ve){
 }
 function rel(c,n){
   var k=c*128+n,a=RT.act[k];if(!a)return;
+  if((a.count||1)>1){a.count--;return;}
   delete RT.act[k];
   var o=RT.own[a.v];
   if(o&&o.c===c&&o.note===n)RT.own[a.v]=null;
@@ -1175,7 +1176,8 @@ function parseMidi(buf){
   while(tr<nt&&o+8<=u.length){
     var tag=String.fromCharCode(u[o],u[o+1],u[o+2],u[o+3]),len=v.getUint32(o+4);
     if(tag!=="MTrk"){o+=8+len;continue;}
-    var end=Math.min(o+8+len,u.length),p=o+8,tk=0,rs=0,tn="",use={},first=-1;
+    if(o+8+len>u.length)throw new Error("обрезана MIDI-дорожка");
+    var end=o+8+len,p=o+8,tk=0,rs=0,tn="",use={},first=-1;
     function vlq(){var x=0,c,n=0;do{if(p>=end)return x;c=u[p++];x=(x<<7)|(c&127);n++;}while((c&128)&&n<4);return x;}
     while(p<end){
       tk+=vlq();if(p>=end)break;
@@ -1185,6 +1187,7 @@ function parseMidi(buf){
       if(s===0xff){
         var ty=u[p++],l=vlq();
         if(ty===0x51&&l===3&&p+2<end)raw.push({tick:tk,tempo:(u[p]<<16)|(u[p+1]<<8)|u[p+2],o:raw.length});
+        if(ty===0x2f)raw.push({tick:tk,end:1,o:raw.length});
         if(ty===3&&l>0){
           var nm="";
           for(var q=0;q<l&&p+q<end;q++){var ch=u[p+q];if(ch>=32&&ch<127)nm+=String.fromCharCode(ch);}
@@ -1218,7 +1221,8 @@ function parseMidi(buf){
     ms+=sm?dt/(fps*tpf)*1000:dt*tempo/dv/1000;
     if(r.tempo)tempo=r.tempo;else if(r.d)ev.push([ms,r.d]);
   }
-  return {ev:ev,names:names};
+  if(!ev.length)throw new Error("нет воспроизводимых MIDI-событий");
+  return {ev:ev,names:names,duration:ms};
 }
 function trackStats(ev){
   var st=[],c;
@@ -1229,10 +1233,10 @@ function trackStats(ev){
       s.notes++;s.sum+=d[1];
       if(d[1]<s.min)s.min=d[1];
       if(d[1]>s.max)s.max=d[1];
-      s.held[d[1]]=1;s.cnt++;
+      s.held[d[1]]=(s.held[d[1]]||0)+1;s.cnt++;
       if(s.cnt>s.poly)s.poly=s.cnt;
     }else if(t===0x80||(t===0x90&&d[2]===0)){
-      if(s.held[d[1]]){delete s.held[d[1]];s.cnt=Math.max(0,s.cnt-1);}
+      if(s.held[d[1]]){s.held[d[1]]--;s.cnt=Math.max(0,s.cnt-1);if(!s.held[d[1]])delete s.held[d[1]];}
     }else if(t===0xc0)s.progs[d[1]]=(s.progs[d[1]]||0)+1;
   }
   return st;
@@ -1287,9 +1291,9 @@ function tick(){
       else if(n===121){chan[c].sus=false;chan[c].cc1=0;chan[c].cc7=100;chan[c].cc10=64;}
     }
   }
-  if(ei>=EV2.length&&playing){
+  if(ei>=EV2.length&&playing&&posMs()>=dur){
     if($("loop").checked){ei=0;t0=AU.ctx.currentTime+0.05;panic();}
-    else if(!endT)endT=setTimeout(function(){if(playing)stop(true);},2200);
+    else if(!endT)endT=setTimeout(function(){if(playing)stop(true);},100);
   }
 }
 function play(){
@@ -1344,7 +1348,7 @@ function loadFile(f){
     var res;
     try{res=parseMidi(e.target.result);}
     catch(err){st("MIDI: "+err.message,"err");LOG(err.message,1);return;}
-    EV2=res.ev;dur=EV2[EV2.length-1][0];
+    EV2=res.ev;dur=Math.max(EV2[EV2.length-1][0],res.duration||0);
     for(var c=0;c<16;c++){
       var q=chan[c];
       q.manual=-1;q.mute=false;q.solo=false;q.lock=false;q.ins=null;q.role="auto";q.target="auto";
@@ -2204,7 +2208,11 @@ var PRESETS=[
 {n:"POKEMON",d:"JRPG: мягкие triangle-wave, двойные лиды, лёгкий тремоло.",t:"soft",vib:10,arp:2,units:4},
 {n:"KIRBY",d:"Милая платформенная игра: organ-wave, sq12 лиды, воздушный кит.",t:"cute",vib:14,arp:1,units:3},
 {n:"METROID",d:"Тёмный эмбиент: низкие wave-дроны, 7-bit шум, медленный питч.",t:"dark",vib:8,arp:3,units:4},
-{n:"CHIPSOFT",d:"Демо-сцена: быстрые арпеджо на всех каналах, экстремальный duty-cycle.",t:"chip",vib:0,arp:1,units:4}
+{n:"CHIPSOFT",d:"Демо-сцена: быстрые арпеджо на всех каналах, экстремальный duty-cycle.",t:"chip",vib:0,arp:1,units:4},
+{n:"ARCADE",d:"Аркадный саунд: резкие pulse-лиды, короткие атаки и ударный ритм.",t:"arcade",vib:2,arp:1,units:4},
+{n:"BOSS",d:"Тяжёлый бой: плотные низкие тембры, агрессивный sweep и шумовые акценты.",t:"boss",vib:5,arp:1,units:4},
+{n:"CINEMA",d:"Атмосферный саундтрек: мягкие wave-пэды, протяжные ноты и широкая палитра.",t:"cinema",vib:12,arp:2,units:4},
+{n:"LO-FI",d:"Тёплый ретро-тембр: приглушённые волны, лёгкая модуляция и мягкие барабаны.",t:"lofi",vib:7,arp:1,units:3}
 ];
 function applyPreset(P){
   PRESET=P.n;
@@ -2237,6 +2245,22 @@ function applyPreset(P){
       if(p.type==="wav"){p.type="p2";p.duty=1;p.vol=15;p.constV=1;}
       p.envs=arpE(4,[0,4,7,12]);
       if(p.type==="p1"||p.type==="p2"){var e2=EV(4,0,-1);e2.duty=[0,1,2,3];p.envs.duty=e2.duty;p.envs.n=Math.max(p.envs.n,4);}
+    }else if(P.t==="arcade"){
+      if(p.type==="wav"){p.type="p1";p.duty=(i%3===0)?1:2;p.vol=15;p.constV=1;}
+      if(p.type==="p1"||p.type==="p2"){p.duty=(i%4===0)?0:((i%3===0)?1:2);p.swEn=(i%8===0)?1:0;p.swP=2;p.swS=1;}
+      p.envs=dec(8,15,2);
+    }else if(P.t==="boss"){
+      if(p.type==="wav"&&i%4!==0){p.type="p2";p.duty=1;p.vol=15;p.constV=1;}
+      if(p.type==="p1"||p.type==="p2"){p.vol=15;p.swEn=1;p.swP=1;p.swS=2;}
+      if(i%8===7){p.type="nse";p.ni=6;p.nd=2;p.nw=1;p.vol=13;p.constV=1;}
+      p.envs=dec(12,15,3);
+    }else if(P.t==="cinema"){
+      if(p.type==="p1"||p.type==="p2"){p.type="wav";p.wave=(i%2)?wS():wT();p.waveVol=2;}
+      if(p.type!=="nse"){p.vib=Math.max(p.vib||0,10);p.envs=susE(24,12);}
+    }else if(P.t==="lofi"){
+      if(p.type==="p1"||p.type==="p2"){p.type="wav";p.wave=wT();p.waveVol=2;}
+      if(p.type==="wav"){p.wave=wR(220+i);p.waveVol=2;}
+      p.vib=Math.max(p.vib||0,6);p.envs=trm(12,7,11);
     }
     p.gm=i;p.name=GMEN[i];
   }
