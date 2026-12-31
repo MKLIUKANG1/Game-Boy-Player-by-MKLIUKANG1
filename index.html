@@ -3147,7 +3147,7 @@ function wire(){
   $("dHit").addEventListener("click",function(){if(unlock())hit(parseInt($("dSel").value,10),118);});
   $("dDemo").addEventListener("click",function(){
     if(!unlock())return;
-    for(var n=35;n<=81;n++)(function(x){setTimeout(function(){hit(x,110);},(x-35)*160);})(n);
+    for(var n=35;n<=81;n++)(function(x){setTimeout(function(){hit(x,110);},(x-35)*240);})(n);
   });
   $("psBtn").addEventListener("click",function(){$("psModal").classList.add("show");psRender();});
   $("psClose").addEventListener("click",function(){$("psModal").classList.remove("show");});
