@@ -409,7 +409,7 @@ function Dsp(sr){
       duty:2,vol:15,envDir:0,envP:0,envT:0,envV:15,cv:1,
       swEn:0,swP:0,swS:0,swDir:0,swT:0,swShadow:0,swEnabled:0,swNegUsed:0,
       lenEn:0,len:0,wv:1,wave:null,wp:0,
-      nsh:4,ndv:2,nw:0,lfsr:0x7fff,
+      nsh:4,ndv:2,nw:0,nFixed:0,lfsr:0x7fff,
       pan:1,gain:1,tr:0,vd:0,vr:5.5,vph:Math.random(),ins:null};
   }
   function build(){
@@ -426,10 +426,10 @@ function Dsp(sr){
     if(!(f>1))f=440;if(f>20000)f=20000;
     v.f=f;
     if(v.type==="wav")v.per=clamp(Math.round(2048-65536/f),0,2047);
-    else if(v.type==="nse"){
+    else if(v.type==="nse"&&!v.nFixed){
       var best=0,bd=1e18;
       for(var s=0;s<14;s++)for(var d=0;d<8;d++){
-        var r=524288/NDIV[d]/Math.pow(2,s+1);
+        var r=8388608/NDIV[d]/Math.pow(2,s+1);
         var e=Math.abs(Math.log(r/f));
         if(e<bd){bd=e;best=s*8+d;}
       }
@@ -448,7 +448,7 @@ function Dsp(sr){
     v.wv=clamp(F(p.waveVol,1)|0,0,3);
     if(p.wave&&p.wave.length===32){v.wave=p.wave.slice();WAVE[v.unit]=v.wave;}
     else if(!v.wave)v.wave=WAVE[v.unit];
-    v.nsh=clamp(F(p.ni,4)|0,0,13);v.ndv=clamp(F(p.nd,2)|0,0,7);v.nw=p.nw?1:0;
+    v.nsh=clamp(F(p.ni,4)|0,0,13);v.ndv=clamp(F(p.nd,2)|0,0,7);v.nw=p.nw?1:0;v.nFixed=p.nFixed?1:0;
     tune(v);
   }
   function keyOn(v,n,ve){
@@ -512,10 +512,10 @@ function Dsp(sr){
     }
     if(t==="nse"){
       if(!v.on)return 0;
-      var rate=524288/NDIV[IX(v.ndv,8)]/Math.pow(2,v.nsh+1);
-      v.timer-=nc*rate;
+      var period=NDIV[IX(v.ndv,8)]*Math.pow(2,v.nsh);
+      v.timer-=nc;
       while(v.timer<=0&&g++<600){
-        v.timer+=1;
+        v.timer+=period;
         var b=(v.lfsr&1)^((v.lfsr>>1)&1);
         v.lfsr=(v.lfsr>>1)|(b<<14);
         if(v.nw)v.lfsr=(v.lfsr&~0x40)|(b<<6);
@@ -633,6 +633,28 @@ var FAM=["PIANO","CHROM PERC","ORGAN","GUITAR","BASS","STRINGS","ENSEMBLE","BRAS
 var TYP=[["p1","PULSE 1 · SWEEP"],["p2","PULSE 2"],["wav","WAVE RAM"],["nse","NOISE"]];
 
 var BANK=[],DRUM={},PRESET="CLASSIC";
+/* DMG factory voicing: basses use Wave RAM, all other melodic GM voices use Pulse.
+   Melodic Tom and Synth Drum use Wave RAM with a one-shot descending pitch arpeggio. */
+function normalizeDmgVoicing(B){
+  for(var i=0;i<128;i++){
+    var p=B[i];
+    if(!p)continue;
+    if(i>=32&&i<=39){
+      p.type="wav";p.wave=(p.wave&&p.wave.length===32)?p.wave:wT();
+      p.waveVol=1;p.vib=p.vib||0;
+    }else if(i===116||i===118){
+      p.type="wav";p.wave=i===116?wT():wB();p.waveVol=1;
+      p.envs=EV(8,-1,-1,[],[0,-3,-7,-12,-19,-24,-31,-36]);
+      p.vib=0;
+    }else{
+      p.type=(i%8===0||i%8===1||i%8===4)?"p1":"p2";
+      p.duty=(i%8===2||i%8===5)?1:2;
+      p.vol=14;p.constV=1;
+    }
+    p.gm=i;p.name=GMEN[i];
+  }
+  return B;
+}
 function defMel(){
   var FF=[
   function(k){return k===6?GI("p1",{duty:0,vol:14},dec(16,15,0)):k===7?GI("p2",{duty:1,vol:14},dec(14,15,2)):GI("wav",{wave:wO(),waveVol:1},dec(26,15,4));},
@@ -653,54 +675,69 @@ function defMel(){
   function(k){return k===0?GI("nse",{ni:1,nw:1,vol:9,constV:1},dec(10,9,0)):k===1?GI("nse",{ni:3,vol:9,constV:1},trm(14,5,9)):k===2?GI("nse",{ni:5,vol:10,constV:1},EV(40,0,-1,rep(40,[7,9,10,8]))):k===3?GI("wav",{wave:wS(),waveVol:2},EV(16,0,-1,[],[],rep(16,[0,500,900,500]))):k===4?GI("p2",{duty:0,vol:11},EV(24,0,-1,rep(24,[11,0,11,0]))):k===5?GI("nse",{ni:7,vol:11,constV:1},EV(30,0,-1,ramp(30,4,11),[],ramp(30,-500,500))):k===6?GI("nse",{ni:4,vol:11,constV:1},trm(20,6,11)):GI("nse",{ni:8,nw:1,vol:15,constV:0,envP:1},dec(12,15,0));}];
   var B=[],i;
   for(i=0;i<128;i++){var p=FF[i>>3](i&7);p.name=GMEN[i];p.gm=i;B.push(p);}
+  normalizeDmgVoicing(B);
   return B;
+}
+function DKit(ni,nd,nw,vol,gain,levels,pitch){
+  var lv=levels||ramp(12,vol,0),pt=pitch||[];
+  return GD({ni:ni,nd:nd,nw:nw,vol:vol,constV:1,envP:0,envDir:0,len:0,gain:gain},
+    EV(lv.length,-1,-1,lv,[],pt));
 }
 function defDr(){
   var d={};
-  d[35]=GD({ni:8,nd:4,nw:1,vol:15,envP:2,gain:120},EV(9,-1,-1,[],[],ramp(9,300,-500)));
-  d[36]=GD({ni:7,nd:3,nw:1,vol:15,envP:2,gain:124},EV(8,-1,-1,[],[],ramp(8,400,-600)));
-  d[37]=GD({ni:1,nd:0,nw:1,vol:10,constV:1,len:4},dec(4,10,0));
-  d[38]=GD({ni:4,nd:2,nw:0,vol:14,envP:2,gain:114},null);
-  d[39]=GD({ni:3,nd:1,nw:0,vol:13,envP:1,gain:108},EV(10,-1,-1,ramp(10,13,0),[],rep(10,[0,200,-200])));
-  d[40]=GD({ni:3,nd:1,nw:0,vol:14,envP:1,gain:114},null);
-  var toms=[41,43,45,47,48,50],ti=0;
-  for(var t=0;t<toms.length;t++){
-    var sh=9-Math.floor(ti*0.9);
-    d[toms[t]]=GD({ni:clamp(sh,3,10),nd:3,nw:1,vol:14,envP:2,gain:116},EV(10,-1,-1,[],[],ramp(10,220,-320)));
-    ti++;
-  }
-  d[42]=GD({ni:0,nd:0,nw:1,vol:9,constV:1,len:4},dec(4,9,0));
-  d[44]=GD({ni:0,nd:1,nw:1,vol:8,constV:1,len:5},dec(5,8,0));
-  d[46]=GD({ni:2,nd:1,nw:1,vol:10,constV:1,len:22},dec(22,10,0));
-  d[49]=GD({ni:5,nd:2,nw:0,vol:13,constV:1,len:70,gain:100},dec(60,13,0));
-  d[51]=GD({ni:2,nd:0,nw:0,vol:11,constV:1,len:80,gain:92},dec(70,11,0));
-  d[52]=GD({ni:6,nd:3,nw:0,vol:13,constV:1,len:74,gain:100},dec(66,13,0));
-  d[53]=GD({ni:1,nd:0,nw:0,vol:10,constV:1,len:40,gain:88},dec(36,10,0));
-  d[54]=GD({ni:0,nd:0,nw:1,vol:10,constV:1,len:12},trm(12,5,10));
-  d[55]=GD({ni:4,nd:2,nw:0,vol:12,constV:1,len:52,gain:96},dec(46,12,0));
-  d[56]=GD({ni:1,nd:1,nw:1,vol:11,constV:1,len:9},dec(9,11,0));
-  d[57]=GD({ni:5,nd:2,nw:0,vol:12,constV:1,len:66,gain:96},dec(58,12,0));
-  d[58]=GD({ni:6,nd:4,nw:1,vol:10,constV:1,len:36},trm(36,4,10));
-  d[59]=GD({ni:2,nd:1,nw:0,vol:10,constV:1,len:76,gain:90},dec(68,10,0));
-  for(var n=60;n<=64;n++)d[n]=GD({ni:clamp(10-(n-60),4,11),nd:3,nw:1,vol:13,envP:2,gain:112},EV(8,-1,-1,[],[],ramp(8,200,-260)));
-  d[65]=GD({ni:3,nd:1,nw:1,vol:12,constV:1,len:8},dec(8,12,0));
-  d[66]=GD({ni:4,nd:2,nw:1,vol:12,constV:1,len:9},dec(9,12,0));
-  d[67]=GD({ni:0,nd:0,nw:1,vol:11,constV:1,len:7},dec(7,11,0));
-  d[68]=GD({ni:1,nd:1,nw:1,vol:11,constV:1,len:9},dec(9,11,0));
-  d[69]=GD({ni:0,nd:0,nw:1,vol:9,constV:1,len:8},trm(8,4,9));
-  d[70]=GD({ni:0,nd:0,nw:1,vol:9,constV:1,len:5},dec(5,9,0));
-  d[71]=GD({ni:1,nd:0,nw:1,vol:10,constV:1,len:8},dec(8,10,0));
-  d[72]=GD({ni:1,nd:0,nw:1,vol:10,constV:1,len:16},dec(16,10,0));
-  d[73]=GD({ni:2,nd:1,nw:1,vol:9,constV:1,len:10},trm(10,4,9));
-  d[74]=GD({ni:2,nd:1,nw:1,vol:10,constV:1,len:22},trm(22,4,10));
-  d[75]=GD({ni:1,nd:0,nw:1,vol:11,constV:1,len:5},dec(5,11,0));
-  d[76]=GD({ni:2,nd:1,nw:1,vol:11,constV:1,len:6},dec(6,11,0));
-  d[77]=GD({ni:3,nd:2,nw:1,vol:11,constV:1,len:6},dec(6,11,0));
-  d[78]=GD({ni:4,nd:2,nw:1,vol:11,constV:1,len:18},EV(18,-1,-1,ramp(18,11,0),[],ramp(18,-400,500)));
-  d[79]=GD({ni:4,nd:2,nw:1,vol:11,constV:1,len:22},EV(22,-1,-1,ramp(22,11,0),[],ramp(22,500,-400)));
-  d[80]=GD({ni:0,nd:0,nw:1,vol:9,constV:1,len:8},dec(8,9,0));
-  d[81]=GD({ni:1,nd:0,nw:0,vol:10,constV:1,len:110,gain:84},dec(100,10,0));
-  for(var k=35;k<=81;k++){if(!d[k])d[k]=GD({ni:4,nd:2,vol:11,constV:1,len:10},dec(10,11,0));d[k].name=DRU[k];}
+  // Kick: low-rate 7-bit noise with a downward frequency contour.
+  d[35]=DKit(8,1,1,15,122,[15,14,13,11,9,7,5,4,3,2,1,0],[1200,900,650,350,100,-200,-500,-800,-1100,-1400,-1700,-2000]);
+  d[36]=DKit(9,0,1,15,126,[15,14,12,10,8,6,4,3,2,1,0],[1400,1050,700,350,0,-400,-800,-1200,-1600,-2000,-2400]);
+  // Stick and snare: fast, bright 15-bit noise.
+  d[37]=DKit(2,0,0,12,96,[14,12,9,6,3,0],[300,150,0,-100,-200,-300]);
+  d[38]=DKit(2,1,0,15,116,[15,14,12,10,8,6,4,3,2,1,0],[250,180,100,40,0,-80,-150,-220,-300,-380,-450]);
+  d[39]=DKit(1,2,0,14,110,[0,15,0,13,0,10,8,6,4,2,0],[0,200,-100,300,-200,100,0,-100,-200,-300,-400]);
+  d[40]=DKit(3,0,0,14,112,[15,13,11,9,7,5,3,2,1,0],[200,100,0,-100,-200,-300,-400,-500,-600,-700]);
+  // Toms: short low-frequency noise with a pronounced downward sweep.
+  d[41]=DKit(8,1,1,14,112,ramp(15,14,0),ramp(15,1100,-1900));
+  d[43]=DKit(7,1,1,14,112,ramp(14,14,0),ramp(14,950,-1700));
+  d[45]=DKit(6,1,1,13,108,ramp(13,13,0),ramp(13,800,-1500));
+  d[47]=DKit(5,1,1,13,106,ramp(12,13,0),ramp(12,700,-1300));
+  d[48]=DKit(4,1,1,13,104,ramp(11,13,0),ramp(11,600,-1100));
+  d[50]=DKit(3,1,1,12,102,ramp(10,12,0),ramp(10,500,-900));
+  // Hi-hats and cymbals: bright 15-bit noise, longer envelopes for open metal.
+  d[42]=DKit(0,0,0,12,88,[12,8,4,1,0]);
+  d[44]=DKit(1,0,1,9,82,[9,5,2,0]);
+  d[46]=DKit(0,1,0,12,100,ramp(30,12,0));
+  d[49]=DKit(0,2,0,15,108,ramp(42,15,0));
+  d[51]=DKit(0,1,0,11,92,ramp(34,11,0));
+  d[52]=DKit(1,2,0,14,108,ramp(32,14,0));
+  d[53]=DKit(1,0,1,12,96,[12,11,9,7,5,3,2,1,0]);
+  d[55]=DKit(0,2,0,13,102,ramp(26,13,0));
+  d[57]=DKit(0,2,0,14,106,ramp(40,14,0));
+  d[59]=DKit(0,1,0,11,92,ramp(36,11,0));
+  // Auxiliary percussion: short tuned noise contours and distinct decay lengths.
+  d[54]=DKit(0,0,0,11,92,[0,12,8,10,6,8,4,6,3,4,1,0]);
+  d[56]=DKit(2,0,1,12,94,[12,11,9,7,5,3,1,0],[400,300,200,100,0,-100,-200,-300]);
+  d[58]=DKit(2,1,1,12,96,ramp(18,12,0),ramp(18,900,-900));
+  d[60]=DKit(3,0,1,11,94,ramp(8,11,0),ramp(8,500,-500));
+  d[61]=DKit(6,1,1,12,96,ramp(11,12,0),ramp(11,650,-850));
+  d[62]=DKit(5,0,1,10,88,[10,8,6,4,2,0],ramp(6,250,-250));
+  d[63]=DKit(6,1,1,11,92,ramp(13,11,0),ramp(13,400,-600));
+  d[64]=DKit(8,1,1,12,94,ramp(16,12,0),ramp(16,500,-700));
+  d[65]=DKit(3,0,1,12,96,ramp(9,12,0),ramp(9,500,-500));
+  d[66]=DKit(6,1,1,12,96,ramp(12,12,0),ramp(12,600,-800));
+  d[67]=DKit(2,0,1,11,96,[11,9,7,5,3,1,0],ramp(7,350,-350));
+  d[68]=DKit(5,1,1,11,92,ramp(10,11,0),ramp(10,400,-500));
+  d[69]=DKit(0,0,0,10,92,[0,11,5,9,4,8,3,6,2,4,1,0]);
+  d[70]=DKit(0,1,0,10,90,[0,10,4,8,3,7,2,5,1,0]);
+  d[71]=DKit(1,0,1,10,90,[10,9,7,5,3,1,0],ramp(7,150,-150));
+  d[72]=DKit(1,0,1,10,90,ramp(18,10,0),ramp(18,150,-150));
+  d[73]=DKit(2,1,1,10,90,[0,11,9,6,4,2,0],ramp(7,400,-500));
+  d[74]=DKit(2,1,1,11,92,[0,11,10,9,8,7,6,5,4,3,2,1,0],ramp(13,400,-700));
+  d[75]=DKit(3,0,1,11,94,[12,9,5,2,0],ramp(5,200,-200));
+  d[76]=DKit(2,0,1,11,94,[12,10,7,4,2,0],ramp(6,250,-250));
+  d[77]=DKit(4,1,1,11,94,[12,11,9,7,5,3,1,0],ramp(8,350,-350));
+  d[78]=DKit(3,0,1,10,90,[11,9,7,5,3,1,0],ramp(7,900,-900));
+  d[79]=DKit(4,1,1,11,92,ramp(18,11,0),ramp(18,1000,-1000));
+  d[80]=DKit(0,0,1,9,84,[9,5,2,0]);
+  d[81]=DKit(0,1,1,11,94,ramp(26,11,0));
+  for(var k=35;k<=81;k++)d[k].name=DRU[k];
   return d;
 }
 BANK=defMel();DRUM=defDr();
@@ -734,15 +771,18 @@ function gFix(){
     if(!q.name)q.name=DRU[n];
   }
 }
-function gSave(){try{localStorage.setItem("gbgm2",JSON.stringify({mel:BANK,drum:DRUM,preset:PRESET}));}catch(e){}}
+function gSave(){try{localStorage.setItem("gbgm2",JSON.stringify({version:2,instrumentMapVersion:1,drumVersion:2,mel:BANK,drum:DRUM,preset:PRESET}));}catch(e){}}
 function gLoad(){
   try{
     var s=localStorage.getItem("gbgm2");if(!s)return false;
     var o=JSON.parse(s);
     if(o.mel&&o.mel.length===128)BANK=o.mel;
-    if(o.drum)for(var n=35;n<=81;n++)if(o.drum[n])DRUM[n]=o.drum[n];
+    var mapMigration=o.instrumentMapVersion!==1;
+    if(mapMigration)normalizeDmgVoicing(BANK);
+    if(o.drumVersion===2&&o.drum){for(var n=35;n<=81;n++)if(o.drum[n])DRUM[n]=o.drum[n];}
+    else DRUM=defDr();
     if(o.preset)PRESET=o.preset;
-    gFix();return true;
+    gFix();if(mapMigration||o.drumVersion!==2)gSave();return true;
   }catch(e){return false;}
 }
 function bankFromObject(o){
@@ -780,15 +820,17 @@ function Core(sr){
       var base=rt.note;
       var f=hz(base)*Math.pow(2,ct/1200);
       if(p.type==="nse"){
+        var baseNoise=p.nFixed?(8388608/NDIV[clamp(p.nd|0,0,7)]/Math.pow(2,clamp(p.ni|0,0,13)+1)):hz(base);
+        f=baseNoise*Math.pow(2,ct/1200);
         var q=J(rt.cp);
-        var target=524288/Math.max(20,f);
+        var target=8388608/Math.max(20,f);
         var best=0,bd=1e18;
         for(var s=0;s<14;s++)for(var dd=0;dd<8;dd++){
-          var r=524288/NDIV[dd]/Math.pow(2,s+1);
+          var r=8388608/NDIV[dd]/Math.pow(2,s+1);
           var er=Math.abs(Math.log(r/Math.max(20,f)));
           if(er<bd){bd=er;best=s*8+dd;}
         }
-        q.ni=Math.floor(best/8);q.nd=best%8;
+        q.ni=Math.floor(best/8);q.nd=best%8;q.nFixed=1;
         c0({t:"ins",v:v,p:q});
       }else{
         c0({t:"ins",v:v,p:rt.cp});
@@ -847,7 +889,7 @@ function Core(sr){
       }
       else if(m.t==="drum"){
         var d=drOf(m.note),v=m.v;
-        var q={type:"nse",ni:d.ni,nd:d.nd,nw:d.nw,vol:Math.round((d.vol&15)*clamp(m.vel,1,127)/127),
+        var q={type:"nse",ni:d.ni,nd:d.nd,nw:d.nw,nFixed:1,vol:d.vol&15,
           constV:d.constV?1:0,envP:d.envP,envDir:d.envDir?1:0,len:d.len,lenEn:d.len?1:0,
           gain:d.gain,pan:d.pan,tr:0,envs:d.envs?J(d.envs):null};
         c0({t:"ins",v:v,p:q});c0({t:"on",v:v,note:60,vel:m.vel});
@@ -1451,7 +1493,7 @@ function mapAuto(){
     return (w[b.role]||0)-(w[a.role]||0)||b.notes-a.notes;
   });
   for(i=0;i<rest.length;i++){
-    var r=rest[i],pl2=mapPref(r.role),v=-1,j,q;
+    var r=rest[i],isWaveBass=(r.prog>=32&&r.prog<=39),isWaveTom=(r.prog===116||r.prog===118),pl2=(isWaveBass||isWaveTom)?["wav"]:["p1","p2"],v=-1,j,q;
     for(j=0;j<pl2.length&&v<0;j++)for(q=0;q<VO.length;q++)if(VO[q].type===pl2[j]&&!used[q]){v=q;break;}
     if(v<0)for(q=0;q<VO.length;q++)if(!used[q]&&VO[q].type!=="nse"){v=q;break;}
     if(v<0)for(q=0;q<VO.length;q++)if(!used[q]){v=q;break;}
@@ -2272,11 +2314,46 @@ function applyPreset(P){
     }
     p.gm=i;p.name=GMEN[i];
   }
+  normalizeDmgVoicing(BANK);
   for(i=35;i<=81;i++){
-    var q=DRUM[i];
-    if(P.t==="hard"){q.vol=clamp(q.vol+1,0,15);q.nw=1;}
-    else if(P.t==="soft"||P.t==="cute"){q.vol=clamp(q.vol-2,0,15);q.nw=0;}
-    else if(P.t==="dark"){q.nw=1;q.ni=clamp(q.ni+3,0,13);}
+    var q=DRUM[i],kick=(i===35||i===36),snare=(i>=37&&i<=40),hat=(i===42||i===44||i===46),
+      cym=(i===49||i===51||i===52||i===55||i===57||i===59),tom=(i===41||i===43||i===45||i===47||i===48||i===50);
+    if(P.t==="arp"){
+      q.gain=Math.round(q.gain*0.94);
+      if(hat||cym){var shortN=Math.max(3,Math.floor(q.envs.vol.length*0.68));q.envs.vol=q.envs.vol.slice(0,shortN);q.envs.vol[shortN-1]=0;q.envs.n=shortN;if(q.envs.pitch.length)q.envs.pitch=q.envs.pitch.slice(0,shortN);}
+    }else if(P.t==="pad"){
+      q.gain=Math.round(q.gain*(cym?1.12:0.88));
+      if(kick)q.vol=clamp(q.vol-1,0,15);
+    }else if(P.t==="chip"){
+      q.gain=Math.round(q.gain*(kick||snare?1.12:0.9));
+      if(hat||cym){var chipN=Math.max(3,Math.floor(q.envs.vol.length*0.58));q.envs.vol=q.envs.vol.slice(0,chipN);q.envs.vol[chipN-1]=0;q.envs.n=chipN;if(q.envs.pitch.length)q.envs.pitch=q.envs.pitch.slice(0,chipN);}
+    }else if(P.t==="hard"){
+      q.gain=Math.round(q.gain*1.12);q.vol=clamp(q.vol+1,0,15);
+      if(snare)q.ni=clamp(q.ni-1,0,13);
+      if(kick)q.ni=clamp(q.ni+1,0,13);
+    }else if(P.t==="soft"||P.t==="cute"){
+      q.gain=Math.round(q.gain*0.84);q.vol=clamp(q.vol-2,0,15);
+      if(hat)q.gain=Math.round(q.gain*0.9);
+    }else if(P.t==="dark"){
+      if(kick||tom){q.nw=1;q.ni=clamp(q.ni+1,0,13);}
+      else if(cym){q.nw=0;q.gain=Math.round(q.gain*0.9);}
+      else q.gain=Math.round(q.gain*0.92);
+    }else if(P.t==="arcade"){
+      q.gain=Math.round(q.gain*1.08);
+      if(kick)q.ni=clamp(q.ni+1,0,13);
+      if(snare)q.ni=clamp(q.ni-1,0,13);
+    }else if(P.t==="boss"){
+      if(kick){q.vol=15;q.gain=Math.round(q.gain*1.2);q.ni=clamp(q.ni+1,0,13);}
+      if(snare)q.gain=Math.round(q.gain*1.12);
+      if(hat)q.gain=Math.round(q.gain*0.8);
+    }else if(P.t==="cinema"){
+      if(cym)q.gain=Math.round(q.gain*1.12);
+      if(hat&&i===46)q.gain=Math.round(q.gain*1.08);
+    }else if(P.t==="lofi"){
+      q.gain=Math.round(q.gain*0.78);
+      if(kick||tom){q.nw=1;q.ni=clamp(q.ni+1,0,13);}
+      if(hat)q.vol=clamp(q.vol-2,0,15);
+    }
   }
   cfg.units=P.units;$("chipN").value=cfg.units;tx("chipsV",cfg.units);
   $("lvVib").value=P.vib;tx("vibV",P.vib);
@@ -2454,6 +2531,7 @@ function apuStream(ev){
       if(ee.arp.length)cents+=pick(ee.arp,q)*100;
       if(ee.pitch.length)cents+=pick(ee.pitch,q);
     }
+    if(k===3&&s.own===9)vol=Math.round(vol*(0.5+0.5*clamp(s.vel,1,127)/127));
     var f=hz(s.note)*Math.pow(2,cents/1200);
     if(!(f>1))f=440;
     if(t==="p1"||t==="p2"){
@@ -2481,9 +2559,10 @@ function apuStream(ev){
       if(p.lenEn){var lc=256-(p.len&255);if(lc!==s.ll){E(0x1B,lc&255);s.ll=lc;}}
       if(per2!==s.lh){E(0x1D,per2&255);E(0x1E,0x80|(p.lenEn?0x40:0)|((per2>>8)&7));s.lh=per2;}
     }else{
-      var rate=524288/Math.max(20,f),best=0,bd=1e18;
+      var baseRate=s.own===9?(8388608/NDIV[clamp(p.nd|0,0,7)]/Math.pow(2,clamp(p.ni|0,0,13)+1)):hz(s.note);
+      var rate=baseRate*Math.pow(2,cents/1200),best=0,bd=1e18;
       for(var sh=0;sh<14;sh++)for(var dv=0;dv<8;dv++){
-        var r=524288/NDIV[dv]/Math.pow(2,sh+1);
+        var r=8388608/NDIV[dv]/Math.pow(2,sh+1);
         var er=Math.abs(Math.log(r/Math.max(20,f)));
         if(er<bd){bd=er;best=sh*8+dv;}
       }
@@ -2537,7 +2616,7 @@ function apuStream(ev){
   }
   function drum(note,vel){
     var d=drOf(note);
-    var p={type:"nse",ni:d.ni,nd:d.nd,nw:d.nw,vol:Math.round((d.vol&15)*clamp(vel,1,127)/127),
+    var p={type:"nse",ni:d.ni,nd:d.nd,nw:d.nw,nFixed:1,vol:d.vol&15,
       constV:d.constV?1:0,envP:d.envP,envDir:d.envDir?1:0,len:d.len,lenEn:d.len?1:0,envs:d.envs?J(d.envs):null};
     var s=VS[3];
     s.on=true;s.note=60;s.vel=vel;s.ins=p;s.own=9;
@@ -2953,7 +3032,7 @@ function statics(){
   tx("sub","GM BANK 128 + 47 · КАРТА ДОРОЖЕК · GB ROM / GBS / WAV");
   tx("hExp","ROM — картридж MBC1 с логотипом Nintendo и checksum: 1× DMG, бас на Wave, ударные на Noise, плеер на VBlank, живая полоса прогресса и мигающий ▶ на экране картриджа. GBS — аудио-модуль по таймеру TMA/TAC ≈ 60 Hz. WAV пишется тем же DSP, что и живое воспроизведение.");
   tx("abP","Воспроизведение, конвертация и экспорт чиптюн-музыки для Game Boy DMG. При загрузке MIDI открывается карта дорожек: каждой дорожке назначается роль, тип канала и конкретный голос.");
-  tx("abP2","Банк GM 128 + 47 ударных, 12 пресетов Game Boy, аппаратные огибающие VOL / ARP / PITCH / DUTY, Sweep Pulse 1 и редактор Wave RAM.");
+  tx("abP2","Банк GM 128 + 47 ударных: басы на Wave RAM, остальные инструменты на Pulse, Melodic Tom и Synth Drum с нисходящим Wave-арпеджио; 12 пресетов Game Boy и редактор Wave RAM.");
   tx("abP3","Экспорт: .GB (MBC1, настоящее железо), .GBS (load/init/play + таймер), .WAV. Многоголосный режим 2×/3×/4× доступен в браузере для раздельного прослушивания дорожек.");
 }
 function wire(){
@@ -3094,7 +3173,7 @@ function wire(){
   $("dHit").addEventListener("click",function(){if(unlock())hit(parseInt($("dSel").value,10),118);});
   $("dDemo").addEventListener("click",function(){
     if(!unlock())return;
-    for(var n=35;n<=81;n++)(function(x){setTimeout(function(){hit(x,110);},(x-35)*160);})(n);
+    for(var n=35;n<=81;n++)(function(x){setTimeout(function(){hit(x,110);},(x-35)*240);})(n);
   });
   $("psBtn").addEventListener("click",function(){$("psModal").classList.add("show");psRender();});
   $("psClose").addEventListener("click",function(){$("psModal").classList.remove("show");});
