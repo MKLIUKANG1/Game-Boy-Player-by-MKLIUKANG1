@@ -37,28 +37,23 @@
 - Редактор **Wave RAM** (32×4-bit) с рисованием и заготовками (sine, tri, saw, sq50/25/12, organ, bell, grit, hollow)
 - Экспорт/импорт банка в JSON, localStorage, применение на семейство или все дорожки
 
-### 🎮 Банки пресетов в стиле игр
-**12 звуковых пресетов** из классических игр Game Boy:
-- **Mortal Kombat 2**: Kombat, Trilogy Grit
-- **Tetris**: Korobeiniki, Type A Bass
-- **Zelda: Link's Awakening**: Ballad, Overworld
-- **Mega Man IV**: Metal Lead, Wily Rush
-- **Pokémon R/B**: Kanto Battle, Route Theme
-- **Donkey Kong Land**: Jungle Punch
-- **Operation C**: Run & Gun
-- **Kirby's Dream Land**: Float Dream
-- **Metroid II**: Cave Echo
-- **Castlevania: Belmont's Revenge**: Belmont Dark
-- **Final Fantasy Adventure**: Quest Arp
-- **Duck Tales**: Moon Bounce
-- **Batman: Return of the Joker**: Gotham Drive
-- **TMNT GB**: Sewer Grit
-- **Ninja Gaiden GB**: Shinobi Fast
-- **Bionic Commando GB**: Hook Punch
-- **System**: DMG Standard
-- **Новые профили v2.1**: Arcade, Boss, Cinema, Lo-Fi
+### 🎮 Звуковые пресеты в стиле игр
 
-Каждый банк разворачивается в полный GM-банк с шаблонами LEAD/HARM/BASS/PAD и китом.
+**12 профилей звучания** для разных игровых жанров:
+- **CLASSIC** — сбалансированный звук DMG
+- **TETRIS** — короткие ноты и арпеджио
+- **ZELDA** — атмосферные wave-пэды
+- **MEGAMAN** — яркие pulse-лиды и sweep
+- **POKEMON** — мягкие тембры и тремоло
+- **KIRBY** — мягкий органный звук
+- **METROID** — тёмные низкие дроны
+- **CHIPSOFT** — быстрые арпеджио
+- **ARCADE** — резкие лиды и короткие атаки
+- **BOSS** — плотный звук для боевых тем
+- **CINEMA** — протяжные атмосферные пэды
+- **LO-FI** — тёплые приглушённые волны
+
+Каждый профиль создаёт полный GM-банк из 128 инструментов и набор ударных 35–81.
 
 ### 💾 Экспорт
 - **.GB ROM** — 32 КБ NROM без маппера, плеер опрашивает флаг таймера IF.2 (не зависит от прерываний и PPU), экран включён и залит сплошным фоном
