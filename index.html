@@ -472,8 +472,8 @@ function Dsp(sr){
       var v=V[i];
       if((step&1)===0&&v.lenEn&&v.len>0){v.len--;if(v.len<=0)v.on=false;}
       if(step===7&&v.envP>0&&!v.cv){
-        if(v.envT>0)v.envT--;
-        else{v.envT=v.envP;
+        v.envT--;
+        if(v.envT<=0){v.envT=v.envP;
           if(v.envDir){if(v.envV<15)v.envV++;}else if(v.envV>0)v.envV--;}
       }
       if((step===2||step===6)&&v.type==="p1"&&v.swEn&&v.swEnabled){
