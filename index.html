@@ -633,6 +633,28 @@ var FAM=["PIANO","CHROM PERC","ORGAN","GUITAR","BASS","STRINGS","ENSEMBLE","BRAS
 var TYP=[["p1","PULSE 1 · SWEEP"],["p2","PULSE 2"],["wav","WAVE RAM"],["nse","NOISE"]];
 
 var BANK=[],DRUM={},PRESET="CLASSIC";
+/* DMG factory voicing: basses use Wave RAM, all other melodic GM voices use Pulse.
+   Melodic Tom and Synth Drum use Wave RAM with a one-shot descending pitch arpeggio. */
+function normalizeDmgVoicing(B){
+  for(var i=0;i<128;i++){
+    var p=B[i];
+    if(!p)continue;
+    if(i>=32&&i<=39){
+      p.type="wav";p.wave=(p.wave&&p.wave.length===32)?p.wave:wT();
+      p.waveVol=1;p.vib=p.vib||0;
+    }else if(i===116||i===118){
+      p.type="wav";p.wave=i===116?wT():wB();p.waveVol=1;
+      p.envs=EV(8,-1,-1,[],[0,-3,-7,-12,-19,-24,-31,-36]);
+      p.vib=0;
+    }else{
+      p.type=(i%8===0||i%8===1||i%8===4)?"p1":"p2";
+      p.duty=(i%8===2||i%8===5)?1:2;
+      p.vol=14;p.constV=1;
+    }
+    p.gm=i;p.name=GMEN[i];
+  }
+  return B;
+}
 function defMel(){
   var FF=[
   function(k){return k===6?GI("p1",{duty:0,vol:14},dec(16,15,0)):k===7?GI("p2",{duty:1,vol:14},dec(14,15,2)):GI("wav",{wave:wO(),waveVol:1},dec(26,15,4));},
@@ -653,6 +675,7 @@ function defMel(){
   function(k){return k===0?GI("nse",{ni:1,nw:1,vol:9,constV:1},dec(10,9,0)):k===1?GI("nse",{ni:3,vol:9,constV:1},trm(14,5,9)):k===2?GI("nse",{ni:5,vol:10,constV:1},EV(40,0,-1,rep(40,[7,9,10,8]))):k===3?GI("wav",{wave:wS(),waveVol:2},EV(16,0,-1,[],[],rep(16,[0,500,900,500]))):k===4?GI("p2",{duty:0,vol:11},EV(24,0,-1,rep(24,[11,0,11,0]))):k===5?GI("nse",{ni:7,vol:11,constV:1},EV(30,0,-1,ramp(30,4,11),[],ramp(30,-500,500))):k===6?GI("nse",{ni:4,vol:11,constV:1},trm(20,6,11)):GI("nse",{ni:8,nw:1,vol:15,constV:0,envP:1},dec(12,15,0));}];
   var B=[],i;
   for(i=0;i<128;i++){var p=FF[i>>3](i&7);p.name=GMEN[i];p.gm=i;B.push(p);}
+  normalizeDmgVoicing(B);
   return B;
 }
 function DKit(ni,nd,nw,vol,gain,levels,pitch){
@@ -748,12 +771,13 @@ function gFix(){
     if(!q.name)q.name=DRU[n];
   }
 }
-function gSave(){try{localStorage.setItem("gbgm2",JSON.stringify({version:2,drumVersion:2,mel:BANK,drum:DRUM,preset:PRESET}));}catch(e){}}
+function gSave(){try{localStorage.setItem("gbgm2",JSON.stringify({version:2,instrumentMapVersion:1,drumVersion:2,mel:BANK,drum:DRUM,preset:PRESET}));}catch(e){}}
 function gLoad(){
   try{
     var s=localStorage.getItem("gbgm2");if(!s)return false;
     var o=JSON.parse(s);
     if(o.mel&&o.mel.length===128)BANK=o.mel;
+    if(o.instrumentMapVersion!==1){normalizeDmgVoicing(BANK);gSave();}
     if(o.drumVersion===2&&o.drum){for(var n=35;n<=81;n++)if(o.drum[n])DRUM[n]=o.drum[n];}
     else DRUM=defDr();
     if(o.preset)PRESET=o.preset;
@@ -2289,6 +2313,7 @@ function applyPreset(P){
     }
     p.gm=i;p.name=GMEN[i];
   }
+  normalizeDmgVoicing(BANK);
   for(i=35;i<=81;i++){
     var q=DRUM[i],kick=(i===35||i===36),snare=(i>=37&&i<=40),hat=(i===42||i===44||i===46),
       cym=(i===49||i===51||i===52||i===55||i===57||i===59),tom=(i===41||i===43||i===45||i===47||i===48||i===50);
