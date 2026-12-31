@@ -1493,7 +1493,7 @@ function mapAuto(){
     return (w[b.role]||0)-(w[a.role]||0)||b.notes-a.notes;
   });
   for(i=0;i<rest.length;i++){
-    var r=rest[i],pl2=mapPref(r.role),v=-1,j,q;
+    var r=rest[i],isWaveBass=(r.prog>=32&&r.prog<=39),isWaveTom=(r.prog===116||r.prog===118),pl2=(isWaveBass||isWaveTom)?["wav"]:["p1","p2"],v=-1,j,q;
     for(j=0;j<pl2.length&&v<0;j++)for(q=0;q<VO.length;q++)if(VO[q].type===pl2[j]&&!used[q]){v=q;break;}
     if(v<0)for(q=0;q<VO.length;q++)if(!used[q]&&VO[q].type!=="nse"){v=q;break;}
     if(v<0)for(q=0;q<VO.length;q++)if(!used[q]){v=q;break;}
