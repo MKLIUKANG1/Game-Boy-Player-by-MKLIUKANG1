@@ -1291,9 +1291,9 @@ function tick(){
       else if(n===121){chan[c].sus=false;chan[c].cc1=0;chan[c].cc7=100;chan[c].cc10=64;}
     }
   }
-  if(ei>=EV2.length&&playing){
+  if(ei>=EV2.length&&playing&&posMs()>=dur){
     if($("loop").checked){ei=0;t0=AU.ctx.currentTime+0.05;panic();}
-    else if(!endT)endT=setTimeout(function(){if(playing)stop(true);},2200);
+    else if(!endT)endT=setTimeout(function(){if(playing)stop(true);},100);
   }
 }
 function play(){
