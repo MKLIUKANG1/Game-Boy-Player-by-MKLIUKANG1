@@ -2292,7 +2292,16 @@ function applyPreset(P){
   for(i=35;i<=81;i++){
     var q=DRUM[i],kick=(i===35||i===36),snare=(i>=37&&i<=40),hat=(i===42||i===44||i===46),
       cym=(i===49||i===51||i===52||i===55||i===57||i===59),tom=(i===41||i===43||i===45||i===47||i===48||i===50);
-    if(P.t==="hard"){
+    if(P.t==="arp"){
+      q.gain=Math.round(q.gain*0.94);
+      if(hat||cym){var shortN=Math.max(3,Math.floor(q.envs.vol.length*0.68));q.envs.vol=q.envs.vol.slice(0,shortN);q.envs.vol[shortN-1]=0;q.envs.n=shortN;if(q.envs.pitch.length)q.envs.pitch=q.envs.pitch.slice(0,shortN);}
+    }else if(P.t==="pad"){
+      q.gain=Math.round(q.gain*(cym?1.12:0.88));
+      if(kick)q.vol=clamp(q.vol-1,0,15);
+    }else if(P.t==="chip"){
+      q.gain=Math.round(q.gain*(kick||snare?1.12:0.9));
+      if(hat||cym){var chipN=Math.max(3,Math.floor(q.envs.vol.length*0.58));q.envs.vol=q.envs.vol.slice(0,chipN);q.envs.vol[chipN-1]=0;q.envs.n=chipN;if(q.envs.pitch.length)q.envs.pitch=q.envs.pitch.slice(0,chipN);}
+    }else if(P.t==="hard"){
       q.gain=Math.round(q.gain*1.12);q.vol=clamp(q.vol+1,0,15);
       if(snare)q.ni=clamp(q.ni-1,0,13);
       if(kick)q.ni=clamp(q.ni+1,0,13);
