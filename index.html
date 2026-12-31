@@ -455,7 +455,7 @@ function Dsp(sr){
     if(!v)return;
     v.note=clamp(F(n,60)|0,0,127);v.vel=clamp(F(ve,110)|0,1,127);v.on=true;
     v.dp=0;v.wp=0;v.timer=1;v.lfsr=0x7fff;
-    v.envV=v.vol;v.envT=v.envP;tune(v);v.swShadow=v.per;v.swT=v.swP||8;v.swEnabled=!!(v.swP||v.swS);v.swNegUsed=0;
+    v.envV=v.vol;v.envT=v.envP;tune(v);v.swShadow=2048-v.per;v.swT=v.swP||8;v.swEnabled=!!(v.swP||v.swS);v.swNegUsed=0;
     if(v.type==="p1"&&v.swEn&&v.swS){var initial=v.swShadow+(v.swDir?-(v.swShadow>>v.swS):(v.swShadow>>v.swS));if(initial>2047||initial<0)v.on=false;}
     if(v.type==="wav"){v.len=256-clamp(F(v.ins&&v.ins.len,0)|0,0,255);WAVE[v.unit]=v.wave||WAVE[v.unit];}
     else if(v.type==="nse")v.len=64-clamp(F(v.ins&&v.ins.len,0)|0,0,63);
@@ -484,7 +484,7 @@ function Dsp(sr){
             var next=v.swDir?v.swShadow-delta:v.swShadow+delta;
             if(v.swDir)v.swNegUsed=1;
             if(next<0||next>2047){v.on=false;continue;}
-            v.swShadow=next;v.per=next;v.f=131072/(2048-next);
+            v.swShadow=next;v.per=2048-next;v.f=131072/Math.max(1,next);
             var check=v.swDir?v.swShadow-(v.swShadow>>v.swS):v.swShadow+(v.swShadow>>v.swS);
             if(check<0||check>2047)v.on=false;
           }
