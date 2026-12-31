@@ -2208,7 +2208,11 @@ var PRESETS=[
 {n:"POKEMON",d:"JRPG: мягкие triangle-wave, двойные лиды, лёгкий тремоло.",t:"soft",vib:10,arp:2,units:4},
 {n:"KIRBY",d:"Милая платформенная игра: organ-wave, sq12 лиды, воздушный кит.",t:"cute",vib:14,arp:1,units:3},
 {n:"METROID",d:"Тёмный эмбиент: низкие wave-дроны, 7-bit шум, медленный питч.",t:"dark",vib:8,arp:3,units:4},
-{n:"CHIPSOFT",d:"Демо-сцена: быстрые арпеджо на всех каналах, экстремальный duty-cycle.",t:"chip",vib:0,arp:1,units:4}
+{n:"CHIPSOFT",d:"Демо-сцена: быстрые арпеджо на всех каналах, экстремальный duty-cycle.",t:"chip",vib:0,arp:1,units:4},
+{n:"ARCADE",d:"Аркадный саунд: резкие pulse-лиды, короткие атаки и ударный ритм.",t:"arcade",vib:2,arp:1,units:4},
+{n:"BOSS",d:"Тяжёлый бой: плотные низкие тембры, агрессивный sweep и шумовые акценты.",t:"boss",vib:5,arp:1,units:4},
+{n:"CINEMA",d:"Атмосферный саундтрек: мягкие wave-пэды, протяжные ноты и широкая палитра.",t:"cinema",vib:12,arp:2,units:4},
+{n:"LO-FI",d:"Тёплый ретро-тембр: приглушённые волны, лёгкая модуляция и мягкие барабаны.",t:"lofi",vib:7,arp:1,units:3}
 ];
 function applyPreset(P){
   PRESET=P.n;
@@ -2241,6 +2245,22 @@ function applyPreset(P){
       if(p.type==="wav"){p.type="p2";p.duty=1;p.vol=15;p.constV=1;}
       p.envs=arpE(4,[0,4,7,12]);
       if(p.type==="p1"||p.type==="p2"){var e2=EV(4,0,-1);e2.duty=[0,1,2,3];p.envs.duty=e2.duty;p.envs.n=Math.max(p.envs.n,4);}
+    }else if(P.t==="arcade"){
+      if(p.type==="wav"){p.type="p1";p.duty=(i%3===0)?1:2;p.vol=15;p.constV=1;}
+      if(p.type==="p1"||p.type==="p2"){p.duty=(i%4===0)?0:((i%3===0)?1:2);p.swEn=(i%8===0)?1:0;p.swP=2;p.swS=1;}
+      p.envs=dec(8,15,2);
+    }else if(P.t==="boss"){
+      if(p.type==="wav"&&i%4!==0){p.type="p2";p.duty=1;p.vol=15;p.constV=1;}
+      if(p.type==="p1"||p.type==="p2"){p.vol=15;p.swEn=1;p.swP=1;p.swS=2;}
+      if(i%8===7){p.type="nse";p.ni=6;p.nd=2;p.nw=1;p.vol=13;p.constV=1;}
+      p.envs=dec(12,15,3);
+    }else if(P.t==="cinema"){
+      if(p.type==="p1"||p.type==="p2"){p.type="wav";p.wave=(i%2)?wS():wT();p.waveVol=2;}
+      if(p.type!=="nse"){p.vib=Math.max(p.vib||0,10);p.envs=susE(24,12);}
+    }else if(P.t==="lofi"){
+      if(p.type==="p1"||p.type==="p2"){p.type="wav";p.wave=wT();p.waveVol=2;}
+      if(p.type==="wav"){p.wave=wR(220+i);p.waveVol=2;}
+      p.vib=Math.max(p.vib||0,6);p.envs=trm(12,7,11);
     }
     p.gm=i;p.name=GMEN[i];
   }
