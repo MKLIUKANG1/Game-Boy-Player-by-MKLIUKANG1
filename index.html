@@ -429,7 +429,7 @@ function Dsp(sr){
     else if(v.type==="nse"&&!v.nFixed){
       var best=0,bd=1e18;
       for(var s=0;s<14;s++)for(var d=0;d<8;d++){
-        var r=524288/NDIV[d]/Math.pow(2,s+1);
+        var r=8388608/NDIV[d]/Math.pow(2,s+1);
         var e=Math.abs(Math.log(r/f));
         if(e<bd){bd=e;best=s*8+d;}
       }
@@ -512,7 +512,7 @@ function Dsp(sr){
     }
     if(t==="nse"){
       if(!v.on)return 0;
-      var period=NDIV[IX(v.ndv,8)]*Math.pow(2,v.nsh+4);
+      var period=NDIV[IX(v.ndv,8)]*Math.pow(2,v.nsh);
       v.timer-=nc;
       while(v.timer<=0&&g++<600){
         v.timer+=period;
@@ -795,13 +795,13 @@ function Core(sr){
       var base=rt.note;
       var f=hz(base)*Math.pow(2,ct/1200);
       if(p.type==="nse"){
-        var baseNoise=p.nFixed?(524288/NDIV[clamp(p.nd|0,0,7)]/Math.pow(2,clamp(p.ni|0,0,13)+1)):hz(base);
+        var baseNoise=p.nFixed?(8388608/NDIV[clamp(p.nd|0,0,7)]/Math.pow(2,clamp(p.ni|0,0,13)+1)):hz(base);
         f=baseNoise*Math.pow(2,ct/1200);
         var q=J(rt.cp);
-        var target=524288/Math.max(20,f);
+        var target=8388608/Math.max(20,f);
         var best=0,bd=1e18;
         for(var s=0;s<14;s++)for(var dd=0;dd<8;dd++){
-          var r=524288/NDIV[dd]/Math.pow(2,s+1);
+          var r=8388608/NDIV[dd]/Math.pow(2,s+1);
           var er=Math.abs(Math.log(r/Math.max(20,f)));
           if(er<bd){bd=er;best=s*8+dd;}
         }
@@ -2533,10 +2533,10 @@ function apuStream(ev){
       if(p.lenEn){var lc=256-(p.len&255);if(lc!==s.ll){E(0x1B,lc&255);s.ll=lc;}}
       if(per2!==s.lh){E(0x1D,per2&255);E(0x1E,0x80|(p.lenEn?0x40:0)|((per2>>8)&7));s.lh=per2;}
     }else{
-      var baseRate=s.own===9?(524288/NDIV[clamp(p.nd|0,0,7)]/Math.pow(2,clamp(p.ni|0,0,13)+1)):hz(s.note);
+      var baseRate=s.own===9?(8388608/NDIV[clamp(p.nd|0,0,7)]/Math.pow(2,clamp(p.ni|0,0,13)+1)):hz(s.note);
       var rate=baseRate*Math.pow(2,cents/1200),best=0,bd=1e18;
       for(var sh=0;sh<14;sh++)for(var dv=0;dv<8;dv++){
-        var r=524288/NDIV[dv]/Math.pow(2,sh+1);
+        var r=8388608/NDIV[dv]/Math.pow(2,sh+1);
         var er=Math.abs(Math.log(r/Math.max(20,f)));
         if(er<bd){bd=er;best=sh*8+dv;}
       }
