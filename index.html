@@ -512,10 +512,10 @@ function Dsp(sr){
     }
     if(t==="nse"){
       if(!v.on)return 0;
-      var rate=524288/NDIV[IX(v.ndv,8)]/Math.pow(2,v.nsh+1);
-      v.timer-=nc*rate;
+      var period=NDIV[IX(v.ndv,8)]*Math.pow(2,v.nsh+4);
+      v.timer-=nc;
       while(v.timer<=0&&g++<600){
-        v.timer+=1;
+        v.timer+=period;
         var b=(v.lfsr&1)^((v.lfsr>>1)&1);
         v.lfsr=(v.lfsr>>1)|(b<<14);
         if(v.nw)v.lfsr=(v.lfsr&~0x40)|(b<<6);
